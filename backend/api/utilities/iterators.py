@@ -21,8 +21,8 @@ class SortOrder(Enum):
     Order in which page data should load in.
     """
 
-    Ascending = "Asc"
-    Descending = "Desc"
+    Ascending = 1
+    Descending = 2
 
 
 class IteratorItems(AsyncIterator):

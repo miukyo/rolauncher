@@ -3,6 +3,7 @@ import httpx
 import trio
 from api.jobs import PrivateServer, ServerType
 from api.utilities.exceptions import NoMoreItems
+from api.utilities.iterators import SortOrder
 from .database import get_last_account
 
 
@@ -288,7 +289,7 @@ class Games:
                     token = request_parts[1]
                     self.avatar_cache[token] = avatar.image_url
 
-    def get_servers(self, id: int, page_size: int = 10):
+    def get_servers(self, id: int, page_size: int = 10, sort_order: int = 1):
         async def fetch():
             # Always reinitialize iterators for a new place to avoid lock issues
             # if self.public_current_place_id != id:
@@ -303,7 +304,7 @@ class Games:
                 server_type=ServerType.friend, page_size=page_size
             )
             self.public_servers_iterator = baseplace.get_servers(
-                server_type=ServerType.public, page_size=page_size
+                server_type=ServerType.public, page_size=page_size, sort_order=sort_order == 2 and SortOrder.Descending or SortOrder.Ascending
             )
 
             # Fetch first page from both iterators

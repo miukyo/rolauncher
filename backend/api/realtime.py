@@ -11,33 +11,44 @@ class WebSocketBuilder:
         self._start()
 
     def _build_connection(self, url: str, token: str):
+        # Build the connection with additional headers for debugging
+        headers = {
+            "Cookie": f".ROBLOSECURITY={token}",
+            # Add other headers if required by the server
+            # "Authorization": "Bearer <your_token>",
+        }
+
         return hub_connection_builder.HubConnectionBuilder()\
             .with_url(
             url,
             options={
                 "skip_negotiation": True,
-                "headers": {
-                    "Cookie": f".ROBLOSECURITY={token}"
-                }
+                "headers": headers
             }
         ).build()
 
     def _start(self):
+        if not self.token:
+            print("Token is missing. Cannot start connection.", flush=True)
+            return
         if self.hub_connection:
             try:
                 self.hub_connection.stop()
-            except:
-                pass
+            except Exception as e:
+                print(f"Error stopping connection: {e}", flush=True)
 
-        self.hub_connection = self._build_connection(self.url, self.token)
-        self.hub_connection.on_open(
-            lambda: print("Connection opened", flush=True))
-        self.hub_connection.on("notification", self._on_notification)
-        self.hub_connection.on("subscriptionStatus",
-                               self._on_subscription_status)
-        self.hub_connection.on_error(self._start)
-        self.hub_connection.on_close(self._start)
-        self.hub_connection.start()
+        try:
+            self.hub_connection = self._build_connection(self.url, self.token)
+            self.hub_connection.on_open(
+                lambda: print("Connection opened", flush=True))
+            self.hub_connection.on("notification", self._on_notification)
+            self.hub_connection.on("subscriptionStatus",
+                                   self._on_subscription_status)
+            self.hub_connection.on_error(lambda e: print(f"Connection error: {e}", flush=True))
+            self.hub_connection.on_close(lambda: print("Connection closed. Restarting...", flush=True))
+            self.hub_connection.start()
+        except Exception as e:
+            print(f"Failed to start connection: {e}", flush=True)
 
     def set_token(self, new_token: str):
         self.token = new_token

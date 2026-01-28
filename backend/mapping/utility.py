@@ -82,7 +82,7 @@ class Utility:
                 f"{base_uri}+launchmode:play+launchtime:{timestamp}+"
                 f"gameinfo:{ticket}+placelauncherurl:{encoded_url}"
             )
-
+            print("Final Roblox URI:", final_uri, flush=True)
             os.startfile(final_uri)
 
             # Wait for RobloxPlayerBeta.exe to start

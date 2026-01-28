@@ -113,6 +113,11 @@ type PrivateServer = Server & {
   };
 };
 
+enum SortOrder {
+  Ascending = 1,
+  Descending = 2,
+}
+
 declare const pywebview: {
   api: {
     open_uri(uri: string): Promise<void>;
@@ -211,7 +216,7 @@ declare const pywebview: {
       get_authed_continue_page(page?: number): Promise<Array<Game>>;
       get_authed_favorites(max_per_page?: number): Promise<Array<Game>>;
       get_authed_favorites_page(page?: number): Promise<Array<Game>>;
-      get_servers(place_id: number, page_size?: number): Promise<Array<Server>>;
+      get_servers(place_id: number, page_size?: number, sort_order?: SortOrder): Promise<Array<Server>>;
       get_servers_next_page(): Promise<Array<Server>>;
       get_servers_private(place_id: number, page_size?: number): Promise<Array<>>;
       get_servers_private_next_page(): Promise<Array<PrivateServer>>;

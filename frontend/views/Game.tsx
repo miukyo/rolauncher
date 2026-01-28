@@ -5,6 +5,8 @@ import { LikeIcon } from "@/components/icons/LikeIcon";
 import { OpenIcon } from "@/components/icons/OpenIcon";
 import { ServerIcon } from "@/components/icons/ServerIcon";
 import { ShortcutIcon } from "@/components/icons/ShortcutIcon";
+import { SortAsc } from "@/components/icons/SortAsc";
+import { SortDesce } from "@/components/icons/SortDesce";
 import LazyImage from "@/components/LazyImage";
 import Pagination from "@/components/Pagination";
 import ShortcutModal from "@/layouts/ShortcutModal";
@@ -34,6 +36,8 @@ export default function Game() {
   const [isVoted, setIsVoted] = createSignal(false);
   const [canVote, setCanVote] = createSignal(false);
 
+  const [serverSortOrder, setServerSortOrder] = createSignal<SortOrder>(2);
+
   const gameData = gameTabData()?.data;
 
   createEffect(() => {
@@ -53,35 +57,6 @@ export default function Game() {
     pywebview.api.games.get_vote_status(gameData.id).then((voteStatus) => {
       setIsVoted(voteStatus.userVote);
       setCanVote(voteStatus.canVote);
-    });
-
-    pywebview.api.games.get_servers(placeId, 50).then(async (servers: Server[]) => {
-      // Check if game changed during fetch
-      if (currentPlaceId() !== placeId) return;
-
-      let allServers = [...servers];
-
-      // Keep fetching until we have enough servers or no more available
-      while (allServers.length < serversPerPage && servers.length > 0 && servers[0]?.nextCursor) {
-        const moreServers = await pywebview.api.games.get_servers_next_page();
-        // Check if game changed during fetch
-        if (currentPlaceId() !== placeId) return;
-        if (moreServers.length === 0) break;
-        allServers = [...allServers, ...moreServers];
-        servers = moreServers;
-      }
-
-      // Final check before setting state
-      if (currentPlaceId() !== placeId) return;
-
-      setPublicServers(allServers);
-
-      // Check if this is the last page
-      if (allServers.length < serversPerPage || !servers[0]?.nextCursor) {
-        setIsLastPage(true);
-      }
-
-      setIsLoading(false);
     });
 
     pywebview.api.games.get_servers_private(placeId, 50).then(async (servers: PrivateServer[]) => {
@@ -105,6 +80,46 @@ export default function Game() {
 
       setPrivateServers(allServers);
     });
+  });
+
+  async function fetchPublicServers(servers: Server[]) {
+    const placeId = gameData!.placeId;
+    // Check if game changed during fetch
+    if (currentPlaceId() !== placeId) return;
+
+    let allServers = [...servers];
+
+    // Keep fetching until we have enough servers or no more available
+    while (allServers.length < serversPerPage && servers.length > 0 && servers[0]?.nextCursor) {
+      const moreServers = await pywebview.api.games.get_servers_next_page();
+      // Check if game changed during fetch
+      if (currentPlaceId() !== placeId) return;
+      if (moreServers.length === 0) break;
+      allServers = [...allServers, ...moreServers];
+      servers = moreServers;
+    }
+
+    // Final check before setting state
+    if (currentPlaceId() !== placeId) return;
+
+    setPublicServers(allServers);
+
+    // Check if this is the last page
+    if (allServers.length < serversPerPage || !servers[0]?.nextCursor) {
+      setIsLastPage(true);
+    }
+
+    setIsLoading(false);
+  }
+
+  createEffect(() => {
+    if (!gameData) return;
+    setCurrentPage(1);
+    setPublicServers([]);
+    setIsLoading(true);
+    pywebview.api.games
+      .get_servers(gameData.placeId, 50, serverSortOrder())
+      .then(async (servers: Server[]) => fetchPublicServers(servers));
   });
 
   // Calculate pagination
@@ -244,12 +259,12 @@ export default function Game() {
     });
     UserStore.gameCont[1]((prevCont) => {
       return prevCont.map((game) =>
-        game.id === universeId ? { ...game, isFavoritedByUser: !isFavorited() } : game
+        game.id === universeId ? { ...game, isFavoritedByUser: !isFavorited() } : game,
       );
     });
     UserStore.gameRecs[1]((prevRecs) => {
       return prevRecs.map((game) =>
-        game.id === universeId ? { ...game, isFavoritedByUser: !isFavorited() } : game
+        game.id === universeId ? { ...game, isFavoritedByUser: !isFavorited() } : game,
       );
     });
     setIsFavorited(!isFavorited());
@@ -265,7 +280,7 @@ export default function Game() {
         gameData.placeId,
         undefined,
         jobId ?? undefined,
-        privateId ?? undefined
+        privateId ?? undefined,
       )
       .then(() => {
         NavStore.isLaunchingRoblox[1](false);
@@ -393,7 +408,12 @@ export default function Game() {
               class="px-4 py-2 bg-white/10 hover:bg-white/15 rounded-full transition-colors cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed">
               {">"}
             </button>
-
+            <button
+              onClick={() => setServerSortOrder(serverSortOrder() === 2 ? 1 : 2)}
+              class="flex items-center px-4 py-2 bg-white/10 hover:bg-white/15 rounded-full transition-colors cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed">
+              {serverSortOrder() === 2 ? <SortDesce class="size-4" /> : <SortAsc class="size-4" />}{" "}
+              <span class="text-xs ml-1">Sort by players</span>
+            </button>
             <div class="bg-white/10 rounded-full p-1 flex gap-1 relative">
               <div
                 class={`absolute bg-white/10 rounded-full w-16 h-8 top-1 transition-[margin] ease-out duration-300 pointer-events-none ${
@@ -449,9 +469,13 @@ export default function Game() {
                     onClick={() => handleJoin({ jobId: server.id })}
                     class="p-4 px-6 bg-white/10 hover:bg-white/15 transition-[scale,background-color] duration-300 ease-out rounded-2xl flex-1 group cursor-pointer active:scale-90 relative overflow-hidden h-fit flex flex-col items-start animate-[fadeIn_0.3s_ease-out_forwards] opacity-0 invisible"
                     style={{ "animation-delay": `${index() * 100}ms` }}>
-                    <p class="text-left text-xs opacity-50">
+                    <p class="text-left w-full text-xs opacity-50 relative">
                       ID: {server.id.split("-")[1]}-{server.id.split("-")[2]} ({server.playing}/
                       {server.maxPlayers})
+                      <span
+                        class={`opacity-100 right-0 absolute text-right text-xs font-semibold truncate ${server.ping > 250 ? "text-red-500" : server.ping > 100 ? "text-yellow-500" : "text-green-500"}`}>
+                        {server.ping}ms
+                      </span>
                     </p>
                     <div class="flex min-w-10 -space-x-4 mt-2">
                       <For each={server.playerAvatars}>
